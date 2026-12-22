@@ -25,6 +25,30 @@ const navHistory = document.getElementById('navHistory');
 const viewHome = document.getElementById('viewHome');
 const viewGroups = document.getElementById('viewGroups');
 const viewHistory = document.getElementById('viewHistory');
+const appSubtitle = document.getElementById('appSubtitle');
+
+const traduzioniSottotitolo = {
+  it: 'A chi tocca oggi?',
+  en: 'Who is it for today?',
+  es: '¿A quién le toca hoy?',
+  fr: 'À qui le tour aujourd\'hui ?',
+  de: 'Wer ist heute dran?',
+  pt: 'Quem paga hoje?',
+  nl: 'Wie is er vandaag aan de beurt?',
+  pl: 'Kto płaci dzisiaj?',
+  tr: 'Bugün sıra kimde?',
+  ru: 'Кому очередь сегодня?',
+  uk: 'Кому черга сьогодні?',
+  ar: 'من دوره اليوم؟',
+  zh: '今天轮到谁？',
+  ja: '今日は誰の番？',
+  ko: '오늘은 누구 차례야?',
+};
+
+const linguaDispositivo = (navigator.languages || [navigator.language])[0]?.slice(0, 2).toLowerCase() || 'it';
+if (appSubtitle) {
+  appSubtitle.textContent = traduzioniSottotitolo[linguaDispositivo] || traduzioniSottotitolo.en;
+}
 
 // Elementi Vista Gruppi
 const groupNameInput = document.getElementById('groupNameInput');
@@ -37,6 +61,10 @@ const photoCropZoom = document.getElementById('photoCropZoom');
 const btnSaveCroppedPhoto = document.getElementById('btnSaveCroppedPhoto');
 const photoCropContext = photoCropCanvas.getContext('2d');
 const btnCreateGroup = document.getElementById('btnCreateGroup');
+const btnOpenCreateGroup = document.getElementById('btnOpenCreateGroup');
+const btnCancelGroupForm = document.getElementById('btnCancelGroupForm');
+const groupFormCard = document.getElementById('groupFormCard');
+const groupFormTitle = document.getElementById('groupFormTitle');
 const groupsList = document.getElementById('groupsList');
 
 // Elementi Vista Home & Cronologia
@@ -465,12 +493,31 @@ function resetFormGruppo() {
   fotoMembriTemporanee = {};
   tempMembersList.innerHTML = "";
   btnCreateGroup.textContent = "💾 Salva Gruppo";
+  groupFormTitle.textContent = "Crea gruppo";
+  groupFormCard.classList.add('d-none');
+}
+
+function apriFormGruppo() {
+  resetFormGruppo();
+  groupFormCard.classList.remove('d-none');
+  setTimeout(() => groupFormCard.scrollIntoView({ behavior: 'smooth', block: 'start' }), 0);
+  setTimeout(() => groupNameInput.focus(), 350);
+}
+
+if (btnOpenCreateGroup) {
+  btnOpenCreateGroup.addEventListener('click', apriFormGruppo);
+}
+
+if (btnCancelGroupForm) {
+  btnCancelGroupForm.addEventListener('click', resetFormGruppo);
 }
 
 function avviaModificaGruppo(idGruppo) {
   const gruppo = gruppi.find(g => Number(g.id) === Number(idGruppo));
   if (!gruppo) return;
 
+  groupFormCard.classList.remove('d-none');
+  groupFormTitle.textContent = "Modifica gruppo";
   modalitaModificaId = gruppo.id;
   groupNameInput.value = gruppo.nome;
   membriTemporanei = membriUnici(gruppo.membri);
@@ -479,7 +526,7 @@ function avviaModificaGruppo(idGruppo) {
   btnCreateGroup.textContent = "✏️ Salva Modifiche";
 
   aggiornaBadgeMembri();
-  window.scrollTo({ top: 0, behavior: 'smooth' });
+  setTimeout(() => groupFormCard.scrollIntoView({ behavior: 'smooth', block: 'start' }), 0);
 }
 
 function selezionaGruppo(id) {
