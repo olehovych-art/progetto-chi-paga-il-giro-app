@@ -95,6 +95,9 @@ const houseExpenseDescription = document.getElementById('houseExpenseDescription
 const houseExpensePayer = document.getElementById('houseExpensePayer');
 const houseExpenseAmount = document.getElementById('houseExpenseAmount');
 const saveHouseExpenseButton = document.getElementById('saveHouseExpenseButton');
+const houseExpenseCategoryLabel = document.getElementById('houseExpenseCategoryLabel');
+const houseExpenseOtherCategory = document.getElementById('houseExpenseOtherCategory');
+const houseExpenseCategoryButtons = document.querySelectorAll('[data-house-expense-category]');
 const houseExpenseMonth = document.getElementById('houseExpenseMonth');
 const houseExpenseMonthTotal = document.getElementById('houseExpenseMonthTotal');
 const houseExpenseBalances = document.getElementById('houseExpenseBalances');
@@ -105,6 +108,32 @@ const formatoImporto = new Intl.NumberFormat(navigator.language || 'it-IT', {
 });
 const meseAttuale = new Date();
 houseExpenseMonth.value = `${meseAttuale.getFullYear()}-${String(meseAttuale.getMonth() + 1).padStart(2, '0')}`;
+
+function selezionaCategoriaSpesa(categoria) {
+  const categoriePrincipali = ['Affitto', 'Bollette', 'Spesa'];
+  houseExpenseCategory.value = categoria;
+  houseExpenseCategoryLabel.textContent = `Categoria selezionata: ${categoria}`;
+
+  document.querySelectorAll('.house-expense-main-category').forEach(button => {
+    const selezionato = button.dataset.houseExpenseCategory === categoria;
+    button.classList.toggle('btn-warning', selezionato);
+    button.classList.toggle('btn-outline-warning', !selezionato);
+    button.setAttribute('aria-pressed', String(selezionato));
+  });
+
+  const selezionatoAltro = !categoriePrincipali.includes(categoria);
+  houseExpenseOtherCategory.classList.toggle('btn-warning', selezionatoAltro);
+  houseExpenseOtherCategory.classList.toggle('btn-outline-warning', !selezionatoAltro);
+  houseExpenseOtherCategory.setAttribute('aria-pressed', String(selezionatoAltro));
+
+  document.querySelectorAll('.house-expense-subcategory').forEach(button => {
+    button.classList.toggle('active', button.dataset.houseExpenseCategory === categoria);
+  });
+}
+
+houseExpenseCategoryButtons.forEach(button => {
+  button.addEventListener('click', () => selezionaCategoriaSpesa(button.dataset.houseExpenseCategory));
+});
 
 function normalizzaNome(nome) {
   return nome.trim().toLocaleLowerCase('it-IT');
@@ -607,6 +636,11 @@ if (roommateForm) {
 if (householdExpenseForm) {
   householdExpenseForm.addEventListener('submit', event => {
     event.preventDefault();
+    if (!houseExpenseCategory.value) {
+      alert('Seleziona una categoria dalla barra in alto.');
+      houseExpenseCategoryButtons[0].focus();
+      return;
+    }
     if (!householdExpenseForm.reportValidity()) return;
 
     const importoCentesimi = Math.round(houseExpenseAmount.valueAsNumber * 100);

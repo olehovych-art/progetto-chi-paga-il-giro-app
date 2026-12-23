@@ -164,6 +164,37 @@
 
             <!-- ================= VISTA SPESE CASA ================= -->
             <div id="viewHouseExpenses" class="view-section d-none">
+                <div id="houseExpenseCategoryBar" class="card bg-dark border-secondary text-white p-3 shadow text-start mb-3">
+                    <h5 class="card-title h6 text-uppercase text-secondary mb-3 text-center">Categoria della spesa</h5>
+                    <div class="expense-category-bar d-flex flex-wrap gap-2" role="group" aria-label="Scegli la categoria della nuova spesa">
+                        <button class="btn btn-outline-warning house-expense-main-category" type="button"
+                            data-house-expense-category="Affitto" aria-pressed="false">Affitto</button>
+                        <button class="btn btn-outline-warning house-expense-main-category" type="button"
+                            data-house-expense-category="Bollette" aria-pressed="false">Bollette</button>
+                        <button class="btn btn-outline-warning house-expense-main-category" type="button"
+                            data-house-expense-category="Spesa" aria-pressed="false">Spesa</button>
+                        <div class="dropdown flex-shrink-0">
+                            <button id="houseExpenseOtherCategory" class="btn btn-outline-warning dropdown-toggle"
+                                type="button" data-bs-toggle="dropdown" aria-expanded="false" aria-pressed="false">
+                                Altro
+                            </button>
+                            <ul class="dropdown-menu dropdown-menu-dark">
+                                <li><button class="dropdown-item house-expense-subcategory" type="button"
+                                    data-house-expense-category="Internet">Internet</button></li>
+                                <li><button class="dropdown-item house-expense-subcategory" type="button"
+                                    data-house-expense-category="Manutenzione">Manutenzione</button></li>
+                                <li><button class="dropdown-item house-expense-subcategory" type="button"
+                                    data-house-expense-category="Condominio">Condominio</button></li>
+                                <li><button class="dropdown-item house-expense-subcategory" type="button"
+                                    data-house-expense-category="Varie">Varie</button></li>
+                            </ul>
+                        </div>
+                    </div>
+                    <p id="houseExpenseCategoryLabel" class="text-secondary small mt-3 mb-0" aria-live="polite">
+                        Seleziona una categoria
+                    </p>
+                </div>
+
                 <div class="card bg-dark border-secondary text-white p-3 shadow text-start mb-3">
                     <h5 class="card-title h6 text-uppercase text-secondary mb-3 text-center">Coinquilini</h5>
                     <form id="roommateForm">
@@ -179,19 +210,8 @@
 
                 <div class="card bg-dark border-secondary text-white p-3 shadow text-start mb-3">
                     <h5 class="card-title h6 text-uppercase text-secondary mb-3 text-center">Registra spesa comune</h5>
+                    <input id="houseExpenseCategory" type="hidden">
                     <form id="householdExpenseForm">
-                        <div class="mb-3">
-                            <label for="houseExpenseCategory" class="form-label text-secondary small">Categoria</label>
-                            <select id="houseExpenseCategory" class="form-select bg-secondary text-white border-0" required>
-                                <option value="">Seleziona categoria...</option>
-                                <option>Affitto</option>
-                                <option>Bollette</option>
-                                <option>Spesa</option>
-                                <option>Internet</option>
-                                <option>Manutenzione</option>
-                                <option>Altro</option>
-                            </select>
-                        </div>
                         <div class="mb-3">
                             <label for="houseExpenseDescription" class="form-label text-secondary small">Dettaglio (facoltativo)</label>
                             <input id="houseExpenseDescription" class="form-control bg-secondary text-white border-0"

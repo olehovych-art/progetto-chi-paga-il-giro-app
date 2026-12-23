@@ -50,6 +50,16 @@ body{
     cursor: grabbing;
 }
 
+.expense-category-bar{
+    overflow: visible;
+}
+
+.expense-category-bar > button,
+.expense-category-bar .dropdown > button{
+    flex-shrink: 0;
+    white-space: nowrap;
+}
+
 .roulette-machine{
     border: 1px solid rgba(255, 193, 7, 0.45);
     background: radial-gradient(ellipse at center, #343a40 0%, #212529 75%);
