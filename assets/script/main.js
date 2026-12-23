@@ -3,6 +3,8 @@
 // ==========================================
 let gruppi = JSON.parse(localStorage.getItem('gruppiChiOffre')) || [];
 let giri = JSON.parse(localStorage.getItem('giriChiOffre')) || [];
+let coinquiliniCasa = JSON.parse(localStorage.getItem('coinquiliniCasa')) || [];
+let speseCasa = JSON.parse(localStorage.getItem('speseCasa')) || [];
 let gruppoAttivoId = localStorage.getItem('gruppoAttivoId') || (gruppi.length > 0 ? gruppi[0].id : null);
 
 let membriTemporanei = [];
@@ -21,10 +23,12 @@ const modaleRitaglioFoto = bootstrap.Modal.getOrCreateInstance(document.getEleme
 const navHome = document.getElementById('navHome');
 const navGroups = document.getElementById('navGroups');
 const navHistory = document.getElementById('navHistory');
+const navHouseExpenses = document.getElementById('navHouseExpenses');
 
 const viewHome = document.getElementById('viewHome');
 const viewGroups = document.getElementById('viewGroups');
 const viewHistory = document.getElementById('viewHistory');
+const viewHouseExpenses = document.getElementById('viewHouseExpenses');
 const appSubtitle = document.getElementById('appSubtitle');
 
 const traduzioniSottotitolo = {
@@ -69,6 +73,7 @@ const groupsList = document.getElementById('groupsList');
 
 // Elementi Vista Home & Cronologia
 const payerSelect = document.getElementById('payerSelect');
+const amountInput = document.getElementById('amountInput');
 const btnRecord = document.getElementById('btnRecord');
 const btnRoulette = document.getElementById('btnRoulette');
 const rouletteResult = document.getElementById('rouletteResult');
@@ -78,10 +83,72 @@ const lastPayerAvatar = document.getElementById('lastPayerAvatar');
 const todayPayerName = document.getElementById('todayPayerName');
 const todayPayerAvatar = document.getElementById('todayPayerAvatar');
 const statsList = document.getElementById('statsList');
+const monthlyStatsPeriod = document.getElementById('monthlyStatsPeriod');
+const monthlyStatsList = document.getElementById('monthlyStatsList');
 const historyList = document.getElementById('historyList');
+const roommateForm = document.getElementById('roommateForm');
+const roommateNameInput = document.getElementById('roommateNameInput');
+const roommatesList = document.getElementById('roommatesList');
+const householdExpenseForm = document.getElementById('householdExpenseForm');
+const houseExpenseCategory = document.getElementById('houseExpenseCategory');
+const houseExpenseDescription = document.getElementById('houseExpenseDescription');
+const houseExpensePayer = document.getElementById('houseExpensePayer');
+const houseExpenseAmount = document.getElementById('houseExpenseAmount');
+const saveHouseExpenseButton = document.getElementById('saveHouseExpenseButton');
+const houseExpenseMonth = document.getElementById('houseExpenseMonth');
+const houseExpenseMonthTotal = document.getElementById('houseExpenseMonthTotal');
+const houseExpenseBalances = document.getElementById('houseExpenseBalances');
+const houseExpenseHistory = document.getElementById('houseExpenseHistory');
+const formatoImporto = new Intl.NumberFormat(navigator.language || 'it-IT', {
+  style: 'currency',
+  currency: 'EUR'
+});
+const meseAttuale = new Date();
+houseExpenseMonth.value = `${meseAttuale.getFullYear()}-${String(meseAttuale.getMonth() + 1).padStart(2, '0')}`;
 
 function normalizzaNome(nome) {
   return nome.trim().toLocaleLowerCase('it-IT');
+}
+
+function dataDelGiro(giro) {
+  if (giro.dataISO) {
+    const dataISO = new Date(giro.dataISO);
+    if (!Number.isNaN(dataISO.getTime())) return dataISO;
+  }
+
+  const dataLegacy = String(giro.orario || '').match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/);
+  if (!dataLegacy) return null;
+
+  const [, giorno, mese, anno] = dataLegacy;
+  return new Date(Number(anno), Number(mese) - 1, Number(giorno));
+}
+
+function speseDelMese(giriGruppo, dataRiferimento = new Date()) {
+  const spese = new Map();
+
+  giriGruppo.forEach(giro => {
+    const dataGiro = dataDelGiro(giro);
+    const importo = Number(giro.importo);
+    if (
+      !dataGiro ||
+      dataGiro.getFullYear() !== dataRiferimento.getFullYear() ||
+      dataGiro.getMonth() !== dataRiferimento.getMonth() ||
+      giro.importo === null ||
+      giro.importo === undefined ||
+      !Number.isFinite(importo) ||
+      importo < 0 ||
+      !giro.pagante
+    ) {
+      return;
+    }
+
+    const chiave = normalizzaNome(giro.pagante);
+    const spesa = spese.get(chiave) || { nome: giro.pagante, centesimi: 0 };
+    spesa.centesimi += Math.round(importo * 100);
+    spese.set(chiave, spesa);
+  });
+
+  return [...spese.values()].sort((a, b) => a.centesimi - b.centesimi);
 }
 
 function membriUnici(membri) {
@@ -93,6 +160,203 @@ function membriUnici(membri) {
       if (!nomeNormalizzato || nomiVisti.has(nomeNormalizzato)) return false;
       nomiVisti.add(nomeNormalizzato);
       return true;
+    });
+}
+
+coinquiliniCasa = membriUnici(coinquiliniCasa);
+
+function chiaveMese(data) {
+  return `${data.getFullYear()}-${String(data.getMonth() + 1).padStart(2, '0')}`;
+}
+
+function riepilogoSpeseCasa(speseMese) {
+  const persone = new Map();
+  const personaPerNome = nome => {
+    const chiave = normalizzaNome(nome);
+    if (!persone.has(chiave)) {
+      persone.set(chiave, { nome, pagatoCentesimi: 0, saldoCentesimi: 0 });
+    }
+    return persone.get(chiave);
+  };
+
+  speseMese.forEach(spesa => {
+    const importoCentesimi = Number(spesa.importoCentesimi);
+    if (!Number.isSafeInteger(importoCentesimi) || importoCentesimi <= 0 || !spesa.pagante) return;
+
+    personaPerNome(spesa.pagante).pagatoCentesimi += importoCentesimi;
+    personaPerNome(spesa.pagante).saldoCentesimi += importoCentesimi;
+
+    const partecipanti = Array.isArray(spesa.partecipanti)
+      ? membriUnici(spesa.partecipanti)
+      : [];
+    if (partecipanti.length === 0) return;
+
+    const quotaBase = Math.floor(importoCentesimi / partecipanti.length);
+    let centesimiAvanzati = importoCentesimi % partecipanti.length;
+    partecipanti.forEach(nome => {
+      const quota = quotaBase + (centesimiAvanzati > 0 ? 1 : 0);
+      centesimiAvanzati = Math.max(0, centesimiAvanzati - 1);
+      personaPerNome(nome).saldoCentesimi -= quota;
+    });
+  });
+
+  return [...persone.values()].sort((a, b) => a.nome.localeCompare(b.nome, navigator.language || 'it'));
+}
+
+function aggiornaSpeseCasa() {
+  roommatesList.replaceChildren();
+  houseExpensePayer.replaceChildren();
+
+  const opzionePredefinita = document.createElement('option');
+  opzionePredefinita.value = '';
+  opzionePredefinita.textContent = coinquiliniCasa.length > 0
+    ? 'Seleziona chi ha pagato...'
+    : 'Aggiungi prima i coinquilini';
+  houseExpensePayer.appendChild(opzionePredefinita);
+
+  if (coinquiliniCasa.length === 0) {
+    const nessunCoinquilino = document.createElement('li');
+    nessunCoinquilino.className = 'list-group-item bg-transparent text-secondary text-center px-0';
+    nessunCoinquilino.textContent = 'Aggiungi i coinquilini per iniziare.';
+    roommatesList.appendChild(nessunCoinquilino);
+  } else {
+    coinquiliniCasa.forEach(nome => {
+      const opzione = document.createElement('option');
+      opzione.value = nome;
+      opzione.textContent = nome;
+      houseExpensePayer.appendChild(opzione);
+
+      const elemento = document.createElement('li');
+      elemento.className = 'list-group-item bg-transparent text-white border-secondary d-flex justify-content-between align-items-center px-0';
+
+      const etichetta = document.createElement('span');
+      etichetta.textContent = nome;
+
+      const rimuovi = document.createElement('button');
+      rimuovi.className = 'btn btn-outline-danger btn-sm border-0';
+      rimuovi.type = 'button';
+      rimuovi.textContent = 'Rimuovi';
+      rimuovi.setAttribute('aria-label', `Rimuovi ${nome} dai coinquilini`);
+      rimuovi.addEventListener('click', () => {
+        if (!confirm(`Rimuovere ${nome} dall'elenco? Le spese già registrate resteranno invariate.`)) return;
+        coinquiliniCasa = coinquiliniCasa.filter(
+          coinquilino => normalizzaNome(coinquilino) !== normalizzaNome(nome)
+        );
+        localStorage.setItem('coinquiliniCasa', JSON.stringify(coinquiliniCasa));
+        aggiornaSpeseCasa();
+      });
+
+      elemento.append(etichetta, rimuovi);
+      roommatesList.appendChild(elemento);
+    });
+  }
+
+  saveHouseExpenseButton.disabled = coinquiliniCasa.length === 0;
+  aggiornaRiepilogoSpeseCasa();
+  aggiornaCronologiaSpeseCasa();
+}
+
+function aggiornaRiepilogoSpeseCasa() {
+  const meseSelezionato = houseExpenseMonth.value;
+  const meseLabel = /^\d{4}-\d{2}$/.test(meseSelezionato)
+    ? new Intl.DateTimeFormat(navigator.language || 'it-IT', {
+      month: 'long',
+      year: 'numeric'
+    }).format(new Date(`${meseSelezionato}-01T12:00:00`))
+    : '';
+
+  const speseMese = speseCasa.filter(spesa => spesa.mese === meseSelezionato);
+  const totaleCentesimi = speseMese.reduce((totale, spesa) => {
+    const importo = Number(spesa.importoCentesimi);
+    return totale + (Number.isSafeInteger(importo) && importo > 0 ? importo : 0);
+  }, 0);
+
+  houseExpenseMonthTotal.textContent = `${meseLabel} · Totale ${formatoImporto.format(totaleCentesimi / 100)}`;
+  houseExpenseBalances.replaceChildren();
+
+  if (speseMese.length === 0) {
+    const nessunaSpesa = document.createElement('li');
+    nessunaSpesa.className = 'list-group-item bg-transparent text-secondary text-center px-0';
+    nessunaSpesa.textContent = 'Nessuna spesa registrata in questo mese.';
+    houseExpenseBalances.appendChild(nessunaSpesa);
+    return;
+  }
+
+  riepilogoSpeseCasa(speseMese).forEach(persona => {
+    const elemento = document.createElement('li');
+    elemento.className = 'list-group-item bg-transparent text-white border-secondary px-0';
+
+    const riga = document.createElement('div');
+    riga.className = 'd-flex justify-content-between align-items-center';
+    const nome = document.createElement('strong');
+    nome.textContent = persona.nome;
+    const pagato = document.createElement('span');
+    pagato.textContent = `Pagato ${formatoImporto.format(persona.pagatoCentesimi / 100)}`;
+    riga.append(nome, pagato);
+
+    const saldo = document.createElement('small');
+    saldo.className = persona.saldoCentesimi > 0
+      ? 'text-success'
+      : persona.saldoCentesimi < 0
+        ? 'text-warning'
+        : 'text-secondary';
+    saldo.textContent = persona.saldoCentesimi > 0
+      ? `Deve ricevere ${formatoImporto.format(persona.saldoCentesimi / 100)}`
+      : persona.saldoCentesimi < 0
+        ? `Deve dare ${formatoImporto.format(Math.abs(persona.saldoCentesimi) / 100)}`
+        : 'In pari';
+
+    elemento.append(riga, saldo);
+    houseExpenseBalances.appendChild(elemento);
+  });
+}
+
+function aggiornaCronologiaSpeseCasa() {
+  houseExpenseHistory.replaceChildren();
+  if (speseCasa.length === 0) {
+    const nessunaSpesa = document.createElement('li');
+    nessunaSpesa.className = 'list-group-item bg-transparent text-secondary text-center';
+    nessunaSpesa.textContent = 'Nessuna spesa registrata';
+    houseExpenseHistory.appendChild(nessunaSpesa);
+    return;
+  }
+
+  [...speseCasa]
+    .sort((a, b) => new Date(b.dataISO) - new Date(a.dataISO))
+    .forEach(spesa => {
+      const elemento = document.createElement('li');
+      elemento.className = 'list-group-item bg-transparent text-white border-secondary d-flex justify-content-between align-items-center gap-2 px-0';
+
+      const dettagli = document.createElement('div');
+      const categoria = document.createElement('strong');
+      categoria.textContent = spesa.categoria;
+      const pagante = document.createElement('div');
+      pagante.className = 'small';
+      pagante.textContent = `Pagato da ${spesa.pagante}${spesa.descrizione ? ` · ${spesa.descrizione}` : ''}`;
+      const data = document.createElement('small');
+      data.className = 'text-secondary';
+      data.textContent = new Date(spesa.dataISO).toLocaleString(navigator.language || 'it-IT');
+      dettagli.append(categoria, pagante, data);
+
+      const azioni = document.createElement('div');
+      azioni.className = 'text-end flex-shrink-0';
+      const importo = document.createElement('strong');
+      importo.className = 'd-block';
+      importo.textContent = formatoImporto.format(Number(spesa.importoCentesimi) / 100);
+      const rimuovi = document.createElement('button');
+      rimuovi.className = 'btn btn-outline-danger btn-sm border-0 px-1';
+      rimuovi.type = 'button';
+      rimuovi.textContent = 'Elimina';
+      rimuovi.addEventListener('click', () => {
+        if (!confirm('Vuoi eliminare questa spesa?')) return;
+        speseCasa = speseCasa.filter(item => Number(item.id) !== Number(spesa.id));
+        localStorage.setItem('speseCasa', JSON.stringify(speseCasa));
+        aggiornaSpeseCasa();
+      });
+      azioni.append(importo, rimuovi);
+
+      elemento.append(dettagli, azioni);
+      houseExpenseHistory.appendChild(elemento);
     });
 }
 
@@ -295,15 +559,13 @@ function calcolaProssimoTurno(membri, giriGruppo) {
 // 2. NAVIGAZIONE SCHERMATE (VISTE)
 // ==========================================
 function switchView(activeView, activeBtn) {
-  if (!viewHome || !viewGroups || !viewHistory) return;
+  if (!viewHome || !viewGroups || !viewHistory || !viewHouseExpenses) return;
 
-  viewHome.classList.add('d-none');
-  viewGroups.classList.add('d-none');
-  viewHistory.classList.add('d-none');
+  [viewHome, viewGroups, viewHistory, viewHouseExpenses].forEach(view => view.classList.add('d-none'));
 
   activeView.classList.remove('d-none');
 
-  [navHome, navGroups, navHistory].forEach(btn => {
+  [navHome, navGroups, navHistory, navHouseExpenses].forEach(btn => {
     if (btn) {
       btn.classList.remove('text-warning');
       btn.classList.add('text-secondary');
@@ -319,6 +581,64 @@ function switchView(activeView, activeBtn) {
 if (navHome) navHome.addEventListener('click', () => switchView(viewHome, navHome));
 if (navGroups) navGroups.addEventListener('click', () => switchView(viewGroups, navGroups));
 if (navHistory) navHistory.addEventListener('click', () => switchView(viewHistory, navHistory));
+if (navHouseExpenses) navHouseExpenses.addEventListener('click', () => {
+  switchView(viewHouseExpenses, navHouseExpenses);
+  aggiornaSpeseCasa();
+});
+
+if (roommateForm) {
+  roommateForm.addEventListener('submit', event => {
+    event.preventDefault();
+    const nome = roommateNameInput.value.trim();
+    if (!nome) return;
+
+    if (coinquiliniCasa.some(coinquilino => normalizzaNome(coinquilino) === normalizzaNome(nome))) {
+      alert('Questo coinquilino è già nell’elenco.');
+      return;
+    }
+
+    coinquiliniCasa.push(nome);
+    localStorage.setItem('coinquiliniCasa', JSON.stringify(coinquiliniCasa));
+    roommateForm.reset();
+    aggiornaSpeseCasa();
+  });
+}
+
+if (householdExpenseForm) {
+  householdExpenseForm.addEventListener('submit', event => {
+    event.preventDefault();
+    if (!householdExpenseForm.reportValidity()) return;
+
+    const importoCentesimi = Math.round(houseExpenseAmount.valueAsNumber * 100);
+    if (!Number.isSafeInteger(importoCentesimi) || importoCentesimi <= 0) {
+      alert('Inserisci un importo valido maggiore di zero.');
+      houseExpenseAmount.focus();
+      return;
+    }
+
+    const dataCorrente = new Date();
+    const nuovaSpesa = {
+      id: Date.now(),
+      categoria: houseExpenseCategory.value,
+      descrizione: houseExpenseDescription.value.trim(),
+      pagante: houseExpensePayer.value,
+      importoCentesimi,
+      dataISO: dataCorrente.toISOString(),
+      mese: chiaveMese(dataCorrente),
+      partecipanti: [...coinquiliniCasa]
+    };
+
+    speseCasa.push(nuovaSpesa);
+    localStorage.setItem('speseCasa', JSON.stringify(speseCasa));
+    householdExpenseForm.reset();
+    houseExpenseMonth.value = chiaveMese(dataCorrente);
+    aggiornaSpeseCasa();
+  });
+}
+
+if (houseExpenseMonth) {
+  houseExpenseMonth.addEventListener('change', aggiornaRiepilogoSpeseCasa);
+}
 
 // ==========================================
 // 3. GESTIONE PARTECIPANTI TEMPORANEI
@@ -569,13 +889,21 @@ function eliminaGruppo(idDaEliminare) {
 if (btnRecord) {
   btnRecord.addEventListener('click', () => {
     const chiPaga = payerSelect.value;
+    const importoPagato = amountInput.valueAsNumber;
 
     if (!chiPaga) {
       alert("Seleziona chi offre il giro!");
       return;
     }
 
-    const dataOraAttuale = new Date().toLocaleString('it-IT', {
+    if (!amountInput.checkValidity() || !Number.isFinite(importoPagato) || importoPagato < 0.01) {
+      alert("Inserisci un importo valido maggiore di zero.");
+      amountInput.focus();
+      return;
+    }
+
+    const dataCorrente = new Date();
+    const dataOraAttuale = dataCorrente.toLocaleString('it-IT', {
       day: '2-digit',
       month: '2-digit',
       year: 'numeric',
@@ -587,13 +915,16 @@ if (btnRecord) {
       id: Date.now(),
       gruppoId: Number(gruppoAttivoId),
       pagante: chiPaga,
-      orario: dataOraAttuale
+      orario: dataOraAttuale,
+      dataISO: dataCorrente.toISOString(),
+      importo: importoPagato
     };
 
     giri.push(nuovoGiro);
     localStorage.setItem('giriChiOffre', JSON.stringify(giri));
 
     payerSelect.value = "";
+    amountInput.value = "";
     aggiornaInterfaccia();
   });
 }
@@ -761,7 +1092,11 @@ function aggiornaInterfaccia() {
   if (giriGruppo.length > 0) {
     const ultimoGiro = giriGruppo[giriGruppo.length - 1];
     lastPayerName.innerHTML = `👑 ${ultimoGiro.pagante} 👑`;
-    lastPayerTime.textContent = `Registrato il ${ultimoGiro.orario}`;
+    const importoUltimoGiro = Number(ultimoGiro.importo);
+    const testoImporto = Number.isFinite(importoUltimoGiro)
+      ? ` · ${formatoImporto.format(importoUltimoGiro)}`
+      : '';
+    lastPayerTime.textContent = `Registrato il ${ultimoGiro.orario}${testoImporto}`;
     const nomePagante = membriCorrenti.find(nome =>
       normalizzaNome(nome) === normalizzaNome(ultimoGiro.pagante)
     ) || ultimoGiro.pagante;
@@ -786,7 +1121,58 @@ function aggiornaInterfaccia() {
     });
   }
 
-  // F. Cronologia Giri
+  // F. Spese registrate nel mese corrente
+  const meseCorrente = new Intl.DateTimeFormat(navigator.language || 'it-IT', {
+    month: 'long',
+    year: 'numeric'
+  }).format(new Date());
+  monthlyStatsPeriod.textContent = meseCorrente;
+  monthlyStatsList.innerHTML = '';
+  const speseMese = speseDelMese(giriGruppo);
+
+  if (speseMese.length === 0) {
+    monthlyStatsList.innerHTML = `
+      <li class="list-group-item bg-transparent text-secondary text-center px-0">
+        Nessun importo registrato questo mese
+      </li>
+    `;
+  } else {
+    const spesaMassima = speseMese[speseMese.length - 1].centesimi;
+    const spesaMinima = speseMese[0].centesimi;
+    speseMese.forEach(spesa => {
+      const li = document.createElement('li');
+      li.className = 'list-group-item bg-transparent text-white d-flex justify-content-between align-items-center border-secondary px-0';
+
+      const nome = document.createElement('span');
+      nome.textContent = spesa.nome;
+
+      const dettagli = document.createElement('span');
+      dettagli.className = 'd-flex align-items-center flex-wrap justify-content-end gap-1';
+
+      const totale = document.createElement('strong');
+      totale.textContent = formatoImporto.format(spesa.centesimi / 100);
+      dettagli.appendChild(totale);
+
+      if (spesa.centesimi === spesaMassima) {
+        const badgeMassima = document.createElement('span');
+        badgeMassima.className = 'badge bg-warning text-dark';
+        badgeMassima.textContent = 'Ha speso di più';
+        dettagli.appendChild(badgeMassima);
+      }
+
+      if (spesa.centesimi === spesaMinima) {
+        const badgeMinima = document.createElement('span');
+        badgeMinima.className = 'badge bg-secondary';
+        badgeMinima.textContent = 'Ha speso meno';
+        dettagli.appendChild(badgeMinima);
+      }
+
+      li.append(nome, dettagli);
+      monthlyStatsList.appendChild(li);
+    });
+  }
+
+  // G. Cronologia Giri
   historyList.innerHTML = "";
   if (giriGruppo.length === 0) {
     historyList.innerHTML = '<li class="list-group-item bg-transparent text-secondary text-center">Nessun giro registrato</li>';
@@ -798,6 +1184,7 @@ function aggiornaInterfaccia() {
       li.innerHTML = `
         <div>
           🍻 <strong>${g.pagante}</strong> ha offerto un giro
+          <br><strong>${Number.isFinite(Number(g.importo)) ? formatoImporto.format(Number(g.importo)) : 'Importo non registrato'}</strong>
           <br><small class="text-secondary">Il ${g.orario}</small>
         </div>
         <button class="btn btn-outline-danger btn-sm border-0 delete-round-btn px-2" title="Elimina questo giro">
@@ -817,3 +1204,4 @@ function aggiornaInterfaccia() {
 
 // Avvio automatico all'apertura dell'app
 aggiornaInterfaccia();
+aggiornaSpeseCasa();
