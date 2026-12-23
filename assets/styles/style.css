@@ -8,6 +8,22 @@ body{
     background-color: #18181b;
 }
 
+#appLogo{
+    display: block;
+    width: min(85%, 22rem);
+    height: auto;
+    margin-inline: auto;
+    padding: 0.35rem;
+    background-color: #fff3cd;
+    border-radius: 5.5rem;
+}
+
+#appTitle{
+    font-family: "Arial Rounded MT Bold", "Trebuchet MS", sans-serif;
+    font-weight: 900;
+    letter-spacing: 0.1em;
+}
+
 #ultimoGiro,
 #sezioneRegistra,
 #sezioneRiepilogo{
